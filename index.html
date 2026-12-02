@@ -631,7 +631,12 @@ function showInstall(){
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;showInstall()});
 addEventListener('appinstalled',()=>{installEvt=null;showInstall()});
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){
+  const hadCtl=!!navigator.serviceWorker.controller;
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+  // neue Version gefunden → einmal neu laden, damit alle sofort die aktuelle App haben
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!sessionStorage.getItem('swReload')){try{sessionStorage.setItem('swReload','1')}catch(e){}location.reload()}});
+}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 const _render=render;render=function(){_render();showInstall()};
 render();

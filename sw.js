@@ -1,5 +1,5 @@
 // TaxiZeit – Offline-Speicher. Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'taxizeit-v3';
+const VERSION = 'taxizeit-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // Eigene Seiten: erst Internet (damit Updates ankommen), sonst Offline-Kopie
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res;
     }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
     return;
