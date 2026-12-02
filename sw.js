@@ -1,5 +1,5 @@
 // TaxiZeit – Offline-Speicher. Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'taxizeit-v1';
+const VERSION = 'taxizeit-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -18,7 +18,7 @@ Läuft als installierbare Web-App (PWA) über GitHub Pages.
 Neue `index.html` hochladen und in `sw.js` die Zeile `VERSION` hochzählen (z. B. `taxizeit-v2`).
 
 ## Einstellungen im Code (`index.html`)
-- `PIN` – PIN für den Chef-Modus
+- `PIN_HASH` – Prüfsumme der Chef-PIN (die PIN selbst steht nicht im Code)
 - `PRESET_EMPS` – Mitarbeiterliste
 - `PRESET_CARS` – Wagenliste
 - `KENAN_WA` – WhatsApp-Nummer
