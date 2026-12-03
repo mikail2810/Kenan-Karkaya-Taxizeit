@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schichtzettel">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>TaxiZeit Schichtzettel (Test)</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nüchtern, wie der Papierzettel – nur ohne Rechnen
+   IDEA: der Schichtzettel selbst: Kopf, Taxameter-Werte, Fahrtenliste, Kasse
+   PICTURE: die Fahrtenliste als Tabelle, darunter die automatische Kasse
+   COLOUR and TYPE: Logo-Gelb, Schwarz, Weiß, Rot nur für Fehler; Archivo + Inter
+   LAYOUT: iPad: Kopf in Rastern, Fahrten als Tabelle; Handy: Fahrten als Karten */
+:root{color-scheme:light;--bg:#f4f4f2;--card:#fff;--ink:#111;--mut:#666;--line:#ddddd8;--y:#eacf17;--err:#c62828;--errbg:#fdecea;--ok:#1f7a45;--okbg:#e7f5ec;--warn:#a35a00;--warnbg:#fff4e0;--hf:Archivo,Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+header .lg{width:54px;height:54px;border-radius:12px;background:#fff;padding:3px;flex:none;box-shadow:0 1px 3px #0002}
+header .lg img{width:100%;height:100%;object-fit:contain}
+header h1{font-family:var(--hf);font-size:20px;margin:0;line-height:1.1}
+header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+header .sp{flex:1}
+.tag{background:var(--y);font-weight:700;font-size:12px;padding:3px 8px;border-radius:99px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-family:var(--hf);font-size:18px;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+label{display:block;font-size:13px;font-weight:600;color:#333;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:48px}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--y);outline-offset:0;border-color:#111}
+input[readonly]{background:#f3f3f0;color:#333}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:48px;padding:10px 16px;cursor:pointer}
+.pri{background:var(--y);color:#111}.dark{background:#111;color:var(--y)}.sec{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.del{background:#fff;color:var(--err);border:1.5px solid var(--err)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* Fahrten */
+.trips{display:grid;gap:8px}
+.th,.trip{display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr) 130px 96px 86px 96px 44px;gap:6px;align-items:center}
+.th{font-size:12px;font-weight:700;color:var(--mut);padding:0 2px}
+.trip .n{font-weight:700;text-align:center;color:var(--mut)}
+.trip input,.trip select{min-height:46px;font-size:16px;padding:8px 9px}
+.trip .x{min-height:44px;width:44px;padding:0;background:#fff;border:1.5px solid var(--line);color:var(--err)}
+.trip.unbar input.rb{background:#eef4ff}
+.arts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.arts button{min-height:36px;padding:4px 12px;font-size:14px;background:#f1f1ee;border-radius:99px}
+@media(max-width:820px){
+ .th{display:none}
+ .trip{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n von nach" "n name art" "n preis ea" "n rb x";background:#fafaf8;border:1px solid var(--line);border-radius:12px;padding:8px}
+ .trip .n{grid-area:n;align-self:start;padding-top:12px}.trip .von{grid-area:von}.trip .nach{grid-area:nach}.trip .name{grid-area:name}.trip .art{grid-area:art}.trip .preis{grid-area:preis}.trip .ea{grid-area:ea}.trip .rb{grid-area:rb}.trip .x{grid-area:x;justify-self:end}
+}
+.sum{display:grid;gap:0;border:1.5px solid #111;border-radius:12px;overflow:hidden}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sum div:last-child{border-bottom:0;background:#111;color:var(--y);font-weight:700;font-size:18px}
+.sum b{font-family:var(--hf)}
+.checks{display:grid;gap:6px;margin-top:12px}
+.ck{padding:9px 12px;border-radius:10px;font-size:14px;font-weight:600}
+.ck.e{background:var(--errbg);color:var(--err)}.ck.w{background:var(--warnbg);color:var(--warn)}.ck.o{background:var(--okbg);color:var(--ok)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.list .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.list .it:hover{background:#fafaf7}
+.list .it b{font-family:var(--hf)}.list .it span{color:var(--mut);font-size:14px}
+.list .it .bad{color:var(--err);font-weight:700;font-size:13px}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button[aria-pressed=true]{background:#111;color:var(--y)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="lg"><img src="icon-192.png" alt="TaxiZeit"></div>
+    <div><h1>Schichtzettel</h1><p>Taxiunternehmen Kenan Karakaya</p></div>
+    <div class="sp"></div><span class="tag">Testversion</span>
+  </header>
+  <div class="tabs"><button class="sec" id="tEdit" aria-pressed="true">Schichtzettel</button><button class="sec" id="tList" aria-pressed="false">Alle Zettel</button></div>
+  <main id="app"></main>
+</div>
+<datalist id="places"></datalist>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const FIRM='Taxiunternehmen Kenan Karakaya';
+const EMPS=['Kenan Karakaya','Fatih Bostanci','Ahmet Izci','Ismail Dereli','Ibrahim Kislik','Cafer Durmaz','Mükkerem Baslarli','Ayhan Kararslan','Mustafa Karakaya','Can Ahmed Akyüz','Yasin Sen','Fahri Komsu','Metin Gürbüz','Bünyamin Kaplan'];
+const CARS=['109','110','118','119'];
+// Fahrtarten: bar = zählt als Bargeld; alle anderen sind unbar (Rechnungsfahrten)
+const ARTS=[{k:'Bar',bar:true},{k:'Stadtfahrt',bar:true},{k:'Quittung',bar:true},{k:'RE',bar:false},{k:'DS',bar:false},{k:'KF/TS',bar:false},{k:'DB',bar:false},{k:'Karte',bar:false},{k:'EC',bar:false},{k:'Gutschein',bar:false}];
+const PLACES0=['Bhf','Hbf','St. Barbara Klinik','EVK','Am Heessener Wald','Werler Straße','Stadtfahrt'];
+const KEY='taxizeit_schicht_test_v1';
+const WD=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const num=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isNaN(x)?0:x};
+const eur=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
+const isBar=k=>{const a=ARTS.find(x=>x.k===k);return !k||(a?a.bar:true)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+let S={sheets:[],places:[],cur:null};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern nicht möglich')}};
+let tab='edit';
+
+function blank(){return{id:uid(),date:today(),car:'',emp:'',shiftNr:'',drvNr:'',start:'',end:'',pause:'',km:'',bkm:'',touren:'',umsatz:'',tA:'',tE:'',trips:[newTrip()],ausg:[],note:''}}
+function newTrip(){return{von:'',nach:'',name:'',art:'Bar',preis:'',ea:''}}
+const cur=()=>S.sheets.find(s=>s.id===S.cur);
+
+// ---------- Rechnen ----------
+function times(s){
+  if(!s.start||!s.end)return null;
+  const [a,b]=s.start.split(':').map(Number),[c,d]=s.end.split(':').map(Number);
+  let g=(c*60+d)-(a*60+b);if(g<=0)g+=1440;
+  const req=g>540?45:g>360?30:0,pause=s.pause===''?req:num(s.pause);
+  return{gross:g,req,pause,net:g-pause};
+}
+const hc=m=>Math.floor(m/60)+','+p2(Math.round(m%60));
+function calc(s){
+  const trips=s.trips.filter(t=>t.preis!==''||t.von||t.nach);
+  let sum=0,unbar=0,ea=0,barTrips=0;
+  trips.forEach(t=>{const p=num(t.preis),e=num(t.ea);sum+=p;if(isBar(t.art))barTrips+=p;else{unbar+=p-e;ea+=e}});
+  const umsatz=num(s.umsatz),ausg=s.ausg.reduce((a,x)=>a+num(x.betrag),0);
+  const bar=umsatz-unbar,kasse=bar-ausg;
+  const ck=[];
+  if(s.umsatz==='')ck.push(['w','Gesamtumsatz vom Taxameter fehlt noch.']);
+  else if(Math.abs(sum-umsatz)>0.009)ck.push(['e',`Summe der Fahrten ${eur(sum)} € passt nicht zum Taxameter-Umsatz ${eur(umsatz)} € (Differenz ${eur(sum-umsatz)} €). Fehlt eine Fahrt?`]);
+  else ck.push(['o','Summe der Fahrten stimmt mit dem Taxameter überein.']);
+  if(s.touren!==''&&num(s.touren)!==trips.length)ck.push(['w',`Taxameter zeigt ${num(s.touren)} Touren, eingetragen sind ${trips.length} Fahrten.`]);
+  if(s.tA!==''&&s.tE!==''){const d=num(s.tE)-num(s.tA);
+    if(d<0)ck.push(['e','Tacho Ende ist kleiner als Tacho Beginn.']);
+    else if(s.km!==''&&(d<num(s.km)-2||d>num(s.km)+25))ck.push(['w',`Tacho-Differenz ${d} km passt nicht gut zu ${s.km} Total-km vom Taxameter.`]);}
+  // Tacho-Anschluss an den letzten Zettel desselben Wagens
+  if(s.car&&s.tA!==''){const prev=S.sheets.filter(x=>x.id!==s.id&&x.car===s.car&&x.tE!==''&&(x.date+(x.start||''))<(s.date+(s.start||''))).sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||'')))[0];
+    if(prev&&num(prev.tE)!==num(s.tA))ck.push(['w',`Letzter Zettel von Wagen ${s.car} (${fmtD(prev.date)}) endete mit Tacho ${prev.tE}, dieser beginnt mit ${s.tA}.`]);}
+  trips.forEach((t,i)=>{if(num(t.ea)>0&&isBar(t.art))ck.push(['w',`Fahrt ${i+1}: Eigenanteil bei einer Barfahrt? Bitte Art prüfen.`]);if(num(t.ea)>num(t.preis))ck.push(['e',`Fahrt ${i+1}: Eigenanteil ist größer als der Preis.`])});
+  if(!s.emp||!s.car)ck.push(['w','Name oder Wagen-Nr. fehlt.']);
+  return{trips,sum,unbar,ea,barTrips,umsatz,bar,ausg,kasse,ck};
+}
+const fmtD=d=>{if(!d)return'';const [y,m,dd]=d.split('-');return dd+'.'+m+'.'+y};
+const wday=d=>d?WD[new Date(d+'T12:00').getDay()]:'';
+
+// ---------- Ansicht ----------
+function render(){
+  $('tEdit').setAttribute('aria-pressed',tab==='edit');$('tList').setAttribute('aria-pressed',tab==='list');
+  $('places').innerHTML=[...new Set([...PLACES0,...S.places])].map(p=>`<option value="${esc(p)}">`).join('');
+  if(tab==='list'){renderList();return}
+  if(!cur()){const s=blank();S.sheets.push(s);S.cur=s.id;save()}
+  const s=cur(),t=times(s);
+  const f=(id,lab,val,attr='')=>`<div><label for="${id}">${lab}</label><input id="${id}" data-f="${id}" value="${esc(val)}" ${attr}></div>`;
+  const sel=(id,lab,opts,val)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-f="${id}"><option value="">– wählen –</option>${opts.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+  $('app').innerHTML=`
+  <section class="card"><h2>Schicht <span style="font-size:14px;color:var(--mut);font-family:Inter">${esc(wday(s.date))}</span></h2>
+    <div class="grid">
+      ${sel('car','Wagen-Nr.',CARS,s.car)}
+      <div><label for="date">Datum</label><input id="date" data-f="date" type="date" value="${esc(s.date)}"></div>
+      ${sel('emp','Name',EMPS,s.emp)}
+      ${f('shiftNr','Schicht-Nr.',s.shiftNr,'inputmode="numeric"')}
+      ${f('drvNr','Fahrer-Nr. (Taxameter)',s.drvNr,'inputmode="numeric"')}
+      <div><label for="start">Beginn</label><input id="start" data-f="start" type="time" value="${esc(s.start)}"></div>
+      <div><label for="end">Ende</label><input id="end" data-f="end" type="time" value="${esc(s.end)}"></div>
+      ${f('pause','Pause (Min.)',s.pause,`inputmode="numeric" placeholder="${t?t.req+' (auto)':'auto'}"`)}
+      <div><label>Arbeitsstunden</label><input readonly class="num" id="net" value="${t?hc(t.net):''}"></div>
+    </div></section>
+  <section class="card"><h2>Taxameter <span style="font-size:13px;color:var(--mut);font-family:Inter;font-weight:500">Werte bei Schichtende abschreiben</span></h2>
+    <div class="grid">
+      ${f('km','Total KM',s.km,'inputmode="decimal" class="num"')}
+      ${f('bkm','Besetzt KM',s.bkm,'inputmode="decimal" class="num"')}
+      ${f('touren','Touren',s.touren,'inputmode="numeric" class="num"')}
+      ${f('umsatz','Preis / Umsatz €',s.umsatz,'inputmode="decimal" class="num"')}
+      ${f('tA','Tacho Beginn',s.tA,'inputmode="numeric" class="num"')}
+      ${f('tE','Tacho Ende',s.tE,'inputmode="numeric" class="num"')}
+    </div></section>
+  <section class="card"><h2>Fahrten <span style="font-size:13px;color:var(--mut);font-family:Inter;font-weight:500">alle Fahrten, auch bar</span></h2>
+    <div class="th"><span>Nr</span><span>Von</span><span>Nach</span><span>Name / Nr.</span><span>Art</span><span style="text-align:right">Preis €</span><span style="text-align:right">Eigenant.</span><span style="text-align:right">Rechnung €</span><span></span></div>
+    <div class="trips" id="trips">${s.trips.map((x,i)=>tripRow(x,i)).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="addTrip">+ Fahrt hinzufügen</button><button class="sec" id="addStadt">+ Stadtfahrt (bar)</button></div>
+    <p class="hint">Tipp fürs iPad: Mit dem Apple Pencil einfach in ein Feld schreiben, die Handschrift wird automatisch zu Text (Kritzeln/Scribble).</p>
+  </section>
+  <div class="two">
+    <section class="card"><h2>Ausgaben & Bemerkungen</h2>
+      <div id="ausg">${s.ausg.map((a,i)=>`<div class="row" style="margin-bottom:8px"><input style="flex:2" data-a="${i}" data-k="txt" value="${esc(a.txt)}" placeholder="z. B. Autowäsche"><input style="flex:1" class="num" inputmode="decimal" data-a="${i}" data-k="betrag" value="${esc(a.betrag)}" placeholder="€"><button class="sec" style="min-width:44px;padding:0 12px;color:var(--err)" data-arm="${i}" aria-label="Ausgabe entfernen">✕</button></div>`).join('')}</div>
+      <button class="sec" id="addA">+ Ausgabe</button>
+      <label for="note" style="margin-top:12px">Bemerkungen</label><textarea id="note" data-f="note" rows="3">${esc(s.note)}</textarea>
+    </section>
+    <section class="card"><h2>Abrechnung <span style="font-size:13px;color:var(--mut);font-family:Inter;font-weight:500">automatisch</span></h2>
+      <div class="sum" id="sum"></div><div class="checks" id="checks"></div>
+    </section>
+  </div>
+  <div class="row"><button class="dark" id="pdf">PDF erstellen</button><button class="pri" id="newS">Neuer Schichtzettel</button><button class="del" id="delS">Zettel löschen</button></div>`;
+  bind();updateCalc();
+}
+function tripRow(x,i){
+  const ub=!isBar(x.art);
+  return `<div class="trip${ub?' unbar':''}" data-i="${i}"><span class="n">${i+1}</span>
+    <input class="von" list="places" data-t="von" value="${esc(x.von)}" placeholder="Von" aria-label="Fahrt ${i+1} von">
+    <input class="nach" list="places" data-t="nach" value="${esc(x.nach)}" placeholder="Nach" aria-label="Fahrt ${i+1} nach">
+    <input class="name" data-t="name" value="${esc(x.name)}" placeholder="Name / Nr." aria-label="Fahrt ${i+1} Name">
+    <select class="art" data-t="art" aria-label="Fahrt ${i+1} Art">${ARTS.map(a=>`<option ${a.k===x.art?'selected':''}>${a.k}</option>`).join('')}</select>
+    <input class="preis num" data-t="preis" inputmode="decimal" value="${esc(x.preis)}" placeholder="Preis" aria-label="Fahrt ${i+1} Preis">
+    <input class="ea num" data-t="ea" inputmode="decimal" value="${esc(x.ea)}" placeholder="EA" aria-label="Fahrt ${i+1} Eigenanteil" ${ub?'':'disabled'}>
+    <input class="rb num" readonly value="${ub&&x.preis!==''?eur(num(x.preis)-num(x.ea)):''}" aria-label="Fahrt ${i+1} Rechnungsbetrag">
+    <button class="x" data-rm="${i}" aria-label="Fahrt ${i+1} löschen">✕</button></div>`;
+}
+function updateCalc(){
+  const s=cur(),c=calc(s),t=times(s);
+  if($('net'))$('net').value=t?hc(t.net):'';
+  if($('pause'))$('pause').placeholder=t?t.req+' (auto)':'auto';
+  $('sum').innerHTML=`<div><span>Gesamtbetrag (Taxameter)</span><b>${eur(c.umsatz)} €</b></div>
+    <div><span>Summe eingetragene Fahrten</span><span>${eur(c.sum)} €</span></div>
+    <div><span>Rechnungsfahrten (unbar, ohne Eigenanteil)</span><b>${eur(c.unbar)} €</b></div>
+    <div><span>davon Eigenanteile (bar)</span><span>${eur(c.ea)} €</span></div>
+    <div><span>Bareinnahmen</span><b>${eur(c.bar)} €</b></div>
+    <div><span>Ausgaben</span><span>− ${eur(c.ausg)} €</span></div>
+    <div><span>Kasse</span><span>${eur(c.kasse)} €</span></div>`;
+  $('checks').innerHTML=c.ck.map(([k,m])=>`<div class="ck ${k}">${k==='o'?'✔ ':k==='e'?'✘ ':'! '}${esc(m)}</div>`).join('');
+}
+function bind(){
+  const s=cur();
+  document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{s[el.dataset.f]=el.value;save();
+    if(el.dataset.f==='date')render();else updateCalc()}));
+  $('trips').addEventListener('input',e=>{const el=e.target,row=el.closest('.trip');if(!row||!el.dataset.t)return;
+    const x=s.trips[+row.dataset.i];x[el.dataset.t]=el.value;
+    if(el.dataset.t==='art'){if(isBar(x.art))x.ea='';row.outerHTML=tripRow(x,+row.dataset.i)}
+    else if(el.dataset.t==='preis'||el.dataset.t==='ea'){const rb=row.querySelector('.rb');rb.value=!isBar(x.art)&&x.preis!==''?eur(num(x.preis)-num(x.ea)):''}
+    save();updateCalc()});
+  $('trips').addEventListener('change',e=>{const el=e.target;if(el.dataset.t==='von'||el.dataset.t==='nach'){const v=el.value.trim();if(v&&!S.places.includes(v)&&!PLACES0.includes(v)){S.places.push(v);S.places=S.places.slice(-200);save()}}});
+  $('trips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='?';b.style.background='var(--errbg)';return}
+    s.trips.splice(+b.dataset.rm,1);if(!s.trips.length)s.trips.push(newTrip());save();render()});
+  $('addTrip').onclick=()=>{s.trips.push(newTrip());save();render();const r=document.querySelectorAll('.trip .von');r[r.length-1].focus()};
+  $('addStadt').onclick=()=>{s.trips.push({von:'Stadtfahrt',nach:'',name:'',art:'Stadtfahrt',preis:'',ea:''});save();render();const r=document.querySelectorAll('.trip .preis');r[r.length-1].focus()};
+  $('addA').onclick=()=>{s.ausg.push({txt:'',betrag:''});save();render()};
+  document.querySelectorAll('[data-a]').forEach(el=>el.addEventListener('input',()=>{s.ausg[+el.dataset.a][el.dataset.k]=el.value;save();updateCalc()}));
+  document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{s.ausg.splice(+b.dataset.arm,1);save();render()});
+  $('pdf').onclick=()=>makePdf(s);
+  $('newS').onclick=()=>{const n=blank();n.car=s.car;n.emp=s.emp;n.tA=s.tE||'';S.sheets.push(n);S.cur=n.id;save();render();scrollTo(0,0);toast('Neuer Zettel – Wagen, Name und Tacho übernommen')};
+  $('delS').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Wirklich löschen?';return}
+    S.sheets=S.sheets.filter(x=>x.id!==s.id);S.cur=null;save();render();toast('Zettel gelöscht')};
+}
+function renderList(){
+  const list=[...S.sheets].sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||'')));
+  let tot=0,unb=0,bar=0;
+  const rows=list.map(s=>{const c=calc(s);tot+=c.umsatz;unb+=c.unbar;bar+=c.bar;const bad=c.ck.some(x=>x[0]==='e');
+    return `<div class="it" data-open="${esc(s.id)}"><b>${esc(fmtD(s.date))} · Wagen ${esc(s.car||'–')} · ${esc(s.emp||'ohne Name')}</b><b>${eur(c.umsatz)} €</b>
+      <span>${esc(s.start||'--:--')}–${esc(s.end||'--:--')} · ${c.trips.length} Fahrten · Rechnung ${eur(c.unbar)} € · Bar ${eur(c.bar)} €</span>${bad?'<span class="bad">Fehler</span>':'<span></span>'}</div>`}).join('');
+  $('app').innerHTML=`<section class="card list"><h2>Alle Schichtzettel <span style="font-size:14px;font-family:Inter;color:var(--mut)">${list.length} Zettel</span></h2>
+    ${rows||'<p class="hint">Noch keine Zettel.</p>'}
+    <div class="sum" style="margin-top:14px"><div><span>Umsatz gesamt</span><b>${eur(tot)} €</b></div><div><span>Rechnungsfahrten gesamt</span><b>${eur(unb)} €</b></div><div><span>Bar gesamt</span><b>${eur(bar)} €</b></div></div>
+    <div class="row" style="margin-top:14px"><button class="dark" id="csv">Rechnungsfahrten als Liste (für Römer-Abgleich)</button></div>
+    <p class="hint">Die Liste enthält alle unbaren Fahrten mit Datum, Wagen, Fahrer, Name und Betrag. Schick sie mir zusammen mit der Römer-PDF, dann gleiche ich ab.</p></section>`;
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{S.cur=el.dataset.open;save();tab='edit';render();scrollTo(0,0)});
+  $('csv').onclick=exportCsv;
+}
+$('tEdit').onclick=()=>{tab='edit';render()};$('tList').onclick=()=>{tab='list';render()};
+let tt;function toast(x){const el=$('toast');el.textContent=x;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2800)}
+
+// ---------- Teilen / Herunterladen ----------
+async function deliver(name,data,type){
+  const file=new File([data],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei heruntergeladen');
+}
+function exportCsv(){
+  const rows=[['Datum','Wagen','Fahrer','Schicht-Nr','Von','Nach','Name/Nr','Art','Preis','Eigenanteil','Rechnungsbetrag']];
+  S.sheets.forEach(s=>s.trips.forEach(t=>{if(t.preis!==''&&!isBar(t.art))rows.push([fmtD(s.date),s.car,s.emp,s.shiftNr,t.von,t.nach,t.name,t.art,eur(num(t.preis)),eur(num(t.ea)),eur(num(t.preis)-num(t.ea))])}));
+  const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  deliver('Rechnungsfahrten.csv',csv,'text/csv');
+}
+const TRL={'ş':'s','Ş':'S','ğ':'g','Ğ':'G','ı':'i','İ':'I','–':'-','−':'-'};
+const L1=s=>String(s??'').replace(/[^\x00-\xff]/g,c=>TRL[c]??'?');
+async function makePdf(s){
+  if(!window.jspdf){toast('PDF-Modul lädt nicht. Internet prüfen.');return}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),c=calc(s),t=times(s);
+  const cell=(x,y,w,h,lab,val,bold)=>{doc.setDrawColor(17);doc.setLineWidth(.3);doc.rect(x,y,w,h);doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(90);doc.text(lab,x+1.5,y+3.2);
+    doc.setTextColor(0);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(10.5);doc.text(L1(val),x+1.5,y+h-2)};
+  try{const img=await fetch('icon-192.png').then(r=>r.blob()).then(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)}));doc.addImage(img,'PNG',15,9,16,16)}catch(e){}
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(L1(FIRM),35,15);doc.setFontSize(10.5);doc.text('Schichtzettel',35,21);
+  let y=29;
+  cell(15,y,30,10,'Wagen-Nr.',s.car,1);cell(45,y,28,10,'Datum',fmtD(s.date));cell(73,y,30,10,'Tag',wday(s.date));cell(103,y,60,10,'Name',s.emp,1);cell(163,y,32,10,'Schicht-Nr.',s.shiftNr);
+  y+=10;cell(15,y,30,10,'Beginn',s.start);cell(45,y,28,10,'Ende',s.end);cell(73,y,30,10,'Pause',t?t.pause+' Min.':'');cell(103,y,60,10,'Arbeitsstunden ohne Pause',t?hc(t.net):'',1);cell(163,y,32,10,'Fahrer-Nr.',s.drvNr);
+  y+=13;cell(15,y,30,10,'Total KM',s.km);cell(45,y,28,10,'Bes. KM',s.bkm);cell(73,y,30,10,'Touren',s.touren);cell(103,y,40,10,'Preis',s.umsatz!==''?eur(num(s.umsatz)):'',1);cell(143,y,26,10,'Tacho Beginn',s.tA);cell(169,y,26,10,'Tacho Ende',s.tE);
+  y+=14;
+  const X=[15,22,55,88,118,140,160,177,195],H=['Nr','Fahrten von','Fahrten nach','Name/Nr.','Art/Form','Preis EUR','Eigenant.','Rechnung'];
+  const head=()=>{doc.setFillColor(17,17,17);doc.rect(15,y,180,6.5,'F');doc.setTextColor(234,207,23);doc.setFont('helvetica','bold');doc.setFontSize(8);
+    H.forEach((h,i)=>{if(i>=5)doc.text(h,X[i+1]-1.5,y+4.4,{align:'right'});else doc.text(h,X[i]+1.5,y+4.4)});doc.setTextColor(0);y+=6.5};
+  head();
+  const rows=Math.max(c.trips.length,15);
+  for(let i=0;i<rows;i++){
+    if(y>262){doc.addPage();y=15;head()}
+    const x=c.trips[i],ub=x&&!isBar(x.art);
+    if(i%2)doc.setFillColor(246,246,244);else doc.setFillColor(255,255,255);doc.rect(15,y,180,6,'F');
+    doc.setDrawColor(210);doc.setLineWidth(.2);doc.line(15,y+6,195,y+6);
+    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(120);doc.text(String(i+1),X[0]+1.5,y+4.2);doc.setTextColor(0);
+    if(x){const fit=(v,w)=>doc.splitTextToSize(L1(v),w)[0]||'';
+      doc.text(fit(x.von,31),X[1]+1.5,y+4.2);doc.text(fit(x.nach,31),X[2]+1.5,y+4.2);doc.text(fit(x.name,28),X[3]+1.5,y+4.2);doc.text(fit(x.art,20),X[4]+1.5,y+4.2);
+      doc.text(eur(num(x.preis)),X[6]-1.5,y+4.2,{align:'right'});if(ub&&num(x.ea))doc.text(eur(num(x.ea)),X[7]-1.5,y+4.2,{align:'right'});
+      if(ub){doc.setFont('helvetica','bold');doc.text(eur(num(x.preis)-num(x.ea)),X[8]-1.5,y+4.2,{align:'right'})}}
+    y+=6;
+  }
+  if(y>215){doc.addPage();y=20}
+  y+=6;const y0=y;
+  const sumRow=(lab,val,bold)=>{doc.setDrawColor(17);doc.setLineWidth(.3);doc.rect(15,y,55,7);doc.rect(70,y,32,7);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(9.5);doc.text(L1(lab),17,y+4.8);doc.text(val,100,y+4.8,{align:'right'});y+=7};
+  sumRow('Gesamtbetrag',eur(c.umsatz)+' EUR',1);sumRow('Rechnungsfahrten',eur(c.unbar)+' EUR');sumRow('Bareinnahmen',eur(c.bar)+' EUR',1);
+  sumRow('Ausgaben','- '+eur(c.ausg)+' EUR');sumRow('Kasse',eur(c.kasse)+' EUR',1);
+  doc.setDrawColor(17);doc.rect(110,y0,85,35);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text('Bemerkungen',112,y0+4);doc.setFont('helvetica','normal');doc.setFontSize(8.5);
+  const notes=[...s.ausg.filter(a=>a.txt||a.betrag).map(a=>`${a.txt||'Ausgabe'}: -${eur(num(a.betrag))} EUR`),...(s.note?[s.note]:[])].join('\n');
+  doc.text(doc.splitTextToSize(L1(notes),80).slice(0,6),112,y0+9);
+  y+=6;doc.setFontSize(8);
+  c.ck.filter(x=>x[0]!=='o').forEach(([k,m])=>{doc.setTextColor(k==='e'?190:160,k==='e'?30:90,k==='e'?30:0);doc.text(doc.splitTextToSize(L1((k==='e'?'Fehler: ':'Hinweis: ')+m),180)[0],15,y);y+=4});
+  if(!c.ck.some(x=>x[0]!=='o')){doc.setTextColor(30,120,70);doc.text('Geprueft: Fahrten, Umsatz und Kasse stimmen ueberein.',15,y);y+=4}
+  doc.setTextColor(110);doc.setFontSize(7);const n=new Date();doc.text(`Digital erstellt am ${p2(n.getDate())}.${p2(n.getMonth()+1)}.${n.getFullYear()} um ${p2(n.getHours())}:${p2(n.getMinutes())} Uhr mit TaxiZeit`,15,287);
+  const fn=('Schichtzettel_'+s.date+'_Wagen'+(s.car||'')+'_'+L1(s.emp)).replace(/[äöüÄÖÜß]/g,c=>({'ä':'ae','ö':'oe','ü':'ue','Ä':'Ae','Ö':'Oe','Ü':'Ue','ß':'ss'}[c])).replace(/[^A-Za-z0-9_\-]+/g,'_')+'.pdf';
+  deliver(fn,doc.output('arraybuffer'),'application/pdf');
+}
+render();
+}
+</script>
+</body>
+</html>
