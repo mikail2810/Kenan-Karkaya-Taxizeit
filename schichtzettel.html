@@ -94,6 +94,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:48px;
 <script>
 {
 const FIRM='Taxiunternehmen Kenan Karakaya';
+const KENAN_WA='491725258291'; // WhatsApp von Kenan (0172 5258291)
 const EMPS=['Kenan Karakaya','Fatih Bostanci','Ahmet Izci','Ismail Dereli','Ibrahim Kislik','Cafer Durmaz','Mükkerem Baslarli','Ayhan Kararslan','Mustafa Karakaya','Can Ahmed Akyüz','Yasin Sen','Fahri Komsu','Metin Gürbüz','Bünyamin Kaplan'];
 const CARS=['109','110','118','119'];
 // Fahrtarten: bar = zählt als Bargeld; alle anderen sind unbar (Rechnungsfahrten)
@@ -207,7 +208,7 @@ function render(){
       <div class="sum" id="sum"></div><div class="checks" id="checks"></div>
     </section>
   </div>
-  <div class="row"><button class="dark" id="pdf">PDF erstellen</button><button class="pri" id="newS">Neuer Schichtzettel</button><button class="del" id="delS">Zettel löschen</button></div>`;
+  <div class="row"><button class="pri" id="sendK" style="background:#1f9e55;color:#fff">An Kenan senden (WhatsApp)</button><button class="dark" id="pdf">PDF erstellen</button><button class="pri" id="newS">Neuer Schichtzettel</button><button class="del" id="delS">Zettel löschen</button></div>`;
   bind();updateCalc();
 }
 function tripRow(x,i){
@@ -262,6 +263,7 @@ function bind(){
   document.querySelectorAll('[data-a]').forEach(el=>el.addEventListener('input',()=>{s.ausg[+el.dataset.a][el.dataset.k]=el.value;save();updateCalc()}));
   document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{s.ausg.splice(+b.dataset.arm,1);save();render()});
   $('pdf').onclick=()=>makePdf(s);
+  $('sendK').onclick=()=>makePdf(s,true);
   $('newS').onclick=()=>{const n=blank();n.car=s.car;n.emp=s.emp;n.tA=s.tE||'';S.sheets.push(n);S.cur=n.id;save();render();scrollTo(0,0);toast('Neuer Zettel – Wagen, Name und Tacho übernommen')};
   $('delS').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Wirklich löschen?';return}
     S.sheets=S.sheets.filter(x=>x.id!==s.id);S.cur=null;save();render();toast('Zettel gelöscht')};
@@ -284,9 +286,11 @@ $('tEdit').onclick=()=>{tab='edit';render()};$('tList').onclick=()=>{tab='list';
 let tt;function toast(x){const el=$('toast');el.textContent=x;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2800)}
 
 // ---------- Teilen / Herunterladen ----------
-async function deliver(name,data,type){
+async function deliver(name,data,type,text){
   const file=new File([data],name,{type});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==='AbortError')return}}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share(Object.assign({files:[file]},text?{text}:{}));if(text)toast('Im Teilen-Menü WhatsApp → Kenan wählen');return}catch(e){if(e&&e.name==='AbortError')return}}
+  if(text){const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+    toast('PDF gespeichert – jetzt in WhatsApp anhängen');setTimeout(()=>{location.href='https://wa.me/'+KENAN_WA+'?text='+encodeURIComponent(text)},900);return}
   const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei heruntergeladen');
 }
 function exportCsv(){
@@ -297,7 +301,7 @@ function exportCsv(){
 }
 const TRL={'ş':'s','Ş':'S','ğ':'g','Ğ':'G','ı':'i','İ':'I','–':'-','−':'-'};
 const L1=s=>String(s??'').replace(/[^\x00-\xff]/g,c=>TRL[c]??'?');
-async function makePdf(s){
+async function makePdf(s,toKenan){
   if(!window.jspdf){toast('PDF-Modul lädt nicht. Internet prüfen.');return}
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),c=calc(s),t=times(s);
   const cell=(x,y,w,h,lab,val,bold)=>{doc.setDrawColor(17);doc.setLineWidth(.3);doc.rect(x,y,w,h);doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(90);doc.text(lab,x+1.5,y+3.2);
@@ -392,7 +396,7 @@ async function makePdf(s){
   stamp();
   if(doc.getNumberOfPages){const P=doc.getNumberOfPages();for(let i=1;i<=P;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110);doc.text(`Seite ${i} von ${P}`,195,287,{align:'right'})}}
   const fn=('Schichtzettel_'+s.date+'_Wagen'+(s.car||'')+'_'+L1(s.emp)).replace(/[äöüÄÖÜß]/g,c=>({'ä':'ae','ö':'oe','ü':'ue','Ä':'Ae','Ö':'Oe','Ü':'Ue','ß':'ss'}[c])).replace(/[^A-Za-z0-9_\-]+/g,'_')+'.pdf';
-  deliver(fn,doc.output('arraybuffer'),'application/pdf');
+  deliver(fn,doc.output('arraybuffer'),'application/pdf',toKenan?`Hallo Kenan, hier ist mein Schichtzettel vom ${fmtD(s.date)}, Wagen ${s.car||'-'}, ${s.emp||''}.`:'');
 }
 render();
 }
