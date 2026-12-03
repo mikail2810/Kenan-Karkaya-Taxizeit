@@ -337,10 +337,60 @@ async function makePdf(s){
   doc.setDrawColor(17);doc.rect(110,y0,85,42);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text('Bemerkungen',112,y0+4);doc.setFont('helvetica','normal');doc.setFontSize(8.5);
   const notes=[...s.ausg.filter(a=>a.txt||a.betrag).map(a=>`Beleg ${a.txt||''}: ${eur(num(a.betrag))} EUR (Kassenbuch)`),...(s.note?[s.note]:[])].join('\n');
   doc.text(doc.splitTextToSize(L1(notes),80).slice(0,6),112,y0+9);
-  y+=6;doc.setFontSize(8);
-  c.ck.filter(x=>x[0]!=='o').forEach(([k,m])=>{doc.setTextColor(k==='e'?190:160,k==='e'?30:90,k==='e'?30:0);doc.text(doc.splitTextToSize(L1((k==='e'?'Fehler: ':'Hinweis: ')+m),180)[0],15,y);y+=4});
-  if(!c.ck.some(x=>x[0]!=='o')){doc.setTextColor(30,120,70);doc.text('Geprueft: Fahrten, Umsatz und Kasse stimmen ueberein.',15,y);y+=4}
-  doc.setTextColor(110);doc.setFontSize(7);const n=new Date();doc.text(`Digital erstellt am ${p2(n.getDate())}.${p2(n.getMonth()+1)}.${n.getFullYear()} um ${p2(n.getHours())}:${p2(n.getMinutes())} Uhr mit TaxiZeit`,15,287);
+  const stamp=()=>{const n=new Date();doc.setFont('helvetica','normal');doc.setTextColor(110);doc.setFontSize(7);doc.text(`Digital erstellt am ${p2(n.getDate())}.${p2(n.getMonth()+1)}.${n.getFullYear()} um ${p2(n.getHours())}:${p2(n.getMinutes())} Uhr mit TaxiZeit`,15,287);doc.setTextColor(0)};
+  stamp();
+  // ---------- Seite 2+: Auswertung ----------
+  doc.addPage();y=15;
+  const pct=(a,b)=>b?(Math.round(a/b*1000)/10).toFixed(1).replace('.',',')+' %':'–';
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Auswertung Schicht',15,y+5);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text(L1(`${fmtD(s.date)} · ${wday(s.date)} · Wagen ${s.car||'-'} · ${s.emp||'-'} · Schicht-Nr. ${s.shiftNr||'-'}`),15,y+11);
+  y+=18;
+  const secH=t=>{if(y>260){doc.addPage();y=15}doc.setFillColor(17,17,17);doc.rect(15,y,180,7,'F');doc.setTextColor(234,207,23);doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(L1(t),17,y+4.8);doc.setTextColor(0);y+=7};
+  const line=(cols,opt={})=>{if(y>275){doc.addPage();y=15}
+    if(opt.fill){doc.setFillColor(...opt.fill);doc.rect(15,y,180,6.5,'F')}
+    doc.setDrawColor(215);doc.setLineWidth(.2);doc.line(15,y+6.5,195,y+6.5);
+    doc.setFont('helvetica',opt.bold?'bold':'normal');doc.setFontSize(opt.size||9);if(opt.color)doc.setTextColor(...opt.color);
+    cols.forEach(([t,x,al])=>doc.text(L1(t),x,y+4.5,al?{align:al}:undefined));doc.setTextColor(0);y+=6.5};
+  // 1) Summen
+  secH('Summen');
+  const base=c.echt;
+  line([['','17'],['Betrag',150,'right'],['Anteil am Umsatz',193,'right']].map(([t,x,a])=>[t,+x,a]),{bold:1,size:8,fill:[242,242,240]});
+  line([['Gesamtbetrag Taxameter',17],[eur(c.umsatz)+' EUR',150,'right']]);
+  if(c.fehl)line([['abzgl. Fehlfahrten',17],['- '+eur(c.fehl)+' EUR',150,'right']],{color:[190,30,30]});
+  line([['Echter Umsatz',17],[eur(c.echt)+' EUR',150,'right'],['100 %',193,'right']],{bold:1});
+  line([['Bar (Kasse)',17],[eur(c.bar)+' EUR',150,'right'],[pct(c.bar,base),193,'right']],{bold:1});
+  line([['Rechnungsfahrten (ohne Eigenanteil)',17],[eur(c.unbar)+' EUR',150,'right'],[pct(c.unbar,base),193,'right']],{bold:1});
+  line([['EC-Karte',17],[eur(c.ec)+' EUR',150,'right'],[pct(c.ec,base),193,'right']]);
+  line([['davon Eigenanteile (bar kassiert)',17],[eur(c.ea)+' EUR',150,'right']]);
+  line([['Umsatz 7 % (brutto)',17],[eur(c.m7)+' EUR',150,'right'],[pct(c.m7,base),193,'right']]);
+  line([['Umsatz 19 % (brutto)',17],[eur(c.m19)+' EUR',150,'right'],[pct(c.m19,base),193,'right']]);
+  line([['Fahrten mit Quittung',17],[String(c.nq),150,'right']]);
+  if(c.ausg)line([['Belege fürs Kassenbuch (nicht abgezogen)',17],[eur(c.ausg)+' EUR',150,'right']]);
+  y+=5;
+  // 2) Fahrten nach Art
+  secH('Fahrten nach Art');
+  line([['Art',17],['Anzahl',95,'right'],['Anteil Fahrten',125,'right'],['Summe',160,'right'],['Anteil Umsatz',193,'right']],{bold:1,size:8,fill:[242,242,240]});
+  const n=c.trips.length;
+  ARTS.forEach(a=>{const ts=c.trips.filter(t=>t.art===a.k);if(!ts.length)return;const sm=ts.reduce((x,t)=>x+num(t.preis),0);
+    line([[a.k,17],[String(ts.length),95,'right'],[pct(ts.length,n),125,'right'],[eur(sm)+' EUR',160,'right'],[a.pay==='fehl'?'–':pct(sm,c.echt),193,'right']],a.pay==='fehl'?{color:[190,30,30]}:{})});
+  line([['Gesamt',17],[String(n),95,'right'],['100 %',125,'right'],[eur(c.sum)+' EUR',160,'right'],['',193]],{bold:1});
+  y+=5;
+  // 3) Prüfung
+  secH('Prüfung');
+  c.ck.forEach(([k,m])=>{const col=k==='e'?[190,30,30]:k==='w'?[160,90,0]:[30,120,70];
+    doc.splitTextToSize(L1((k==='e'?'Fehler: ':k==='w'?'Hinweis: ':'OK: ')+m),176).forEach(tl=>line([[tl,17]],{color:col}))});
+  y+=5;
+  // 4) Nicht-bare Fahrten
+  const nb=c.trips.map((t,i)=>({t,i})).filter(o=>isUnbar(o.t.art));
+  secH('Nicht-bare Fahrten – für den Abgleich mit Rechnungswesen Römer');
+  const cx=[17,24,52,80,110,138,150,172,193];
+  line([['Nr',cx[0]],['Von',cx[1]],['Nach',cx[2]],['Name/Nr.',cx[3]],['Art',cx[4]],['MwSt',cx[5]],['Preis',cx[6]+8,'right'],['Eigenant.',cx[7],'right'],['Betrag',cx[8],'right']],{bold:1,size:8,fill:[242,242,240]});
+  if(!nb.length)line([['Keine nicht-baren Fahrten in dieser Schicht.',17]],{color:[110,110,110]});
+  const fit=(v,w)=>doc.splitTextToSize(L1(v),w)[0]||'';
+  nb.forEach(({t,i})=>{line([[String(i+1),cx[0]],[fit(t.von,26),cx[1]],[fit(t.nach,26),cx[2]],[fit(t.name,28),cx[3]],[fit(t.art,27),cx[4]],[(t.mwst||7)+'%',cx[5]],[eur(num(t.preis)),cx[6]+8,'right'],[num(t.ea)?eur(num(t.ea)):'',cx[7],'right'],[eur(num(t.preis)-num(t.ea)),cx[8],'right']],{size:8.5})});
+  if(nb.length){line([['Summe Rechnungsfahrten',17],[eur(c.unbar)+' EUR',193,'right']],{bold:1});line([['Summe EC-Karte',17],[eur(c.ec)+' EUR',193,'right']],{bold:1})}
+  stamp();
+  if(doc.getNumberOfPages){const P=doc.getNumberOfPages();for(let i=1;i<=P;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110);doc.text(`Seite ${i} von ${P}`,195,287,{align:'right'})}}
   const fn=('Schichtzettel_'+s.date+'_Wagen'+(s.car||'')+'_'+L1(s.emp)).replace(/[äöüÄÖÜß]/g,c=>({'ä':'ae','ö':'oe','ü':'ue','Ä':'Ae','Ö':'Oe','Ü':'Ue','ß':'ss'}[c])).replace(/[^A-Za-z0-9_\-]+/g,'_')+'.pdf';
   deliver(fn,doc.output('arraybuffer'),'application/pdf');
 }
