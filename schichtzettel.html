@@ -75,6 +75,11 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:48px;
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
+.diffbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--err);color:#fff;padding:12px max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));font-weight:700;font-size:15px;display:none;box-shadow:0 -2px 10px #0003;text-align:center}
+.diffbar.on{display:block}.diffbar small{display:block;font-weight:500;font-size:13px;opacity:.95}
+body.hasdiff .wrap{padding-bottom:110px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:60;padding:16px}.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:18px;padding:20px;max-width:460px;width:100%}.modal h3{margin:0 0 8px;font-family:var(--hf);font-size:20px;color:var(--err)}
 .tabs button[aria-pressed=true]{background:#111;color:var(--y)}
 </style>
 </head>
@@ -89,6 +94,8 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:48px;
   <main id="app"></main>
 </div>
 <datalist id="places"></datalist>
+<div class="diffbar" id="diffbar"></div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -143,6 +150,7 @@ function calc(s){
     if(isBar(t.art))barTrips+=p;else if(isEC(t.art))ec+=p;else{unbar+=p-e;ea+=e}});
   const umsatz=num(s.umsatz),ausg=s.ausg.reduce((a,x)=>a+num(x.betrag),0);
   const echt=umsatz-fehl,bar=echt-unbar-ec,kasse=bar;
+  const diff=s.umsatz===''?0:Math.round((sum-umsatz)*100)/100;
   const ck=[];
   if(s.umsatz==='')ck.push(['w','Gesamtumsatz vom Taxameter fehlt noch.']);
   else if(Math.abs(sum-umsatz)>0.009)ck.push(['e',`Summe der Fahrten ${eur(sum)} € passt nicht zum Taxameter-Umsatz ${eur(umsatz)} € (Differenz ${eur(sum-umsatz)} €). Fehlt eine Fahrt?`]);
@@ -156,7 +164,7 @@ function calc(s){
     if(prev&&num(prev.tE)!==num(s.tA))ck.push(['w',`Letzter Zettel von Wagen ${s.car} (${fmtD(prev.date)}) endete mit Tacho ${prev.tE}, dieser beginnt mit ${s.tA}.`]);}
   trips.forEach((t,i)=>{if(num(t.ea)>0&&!isRech(t.art))ck.push(['w',`Fahrt ${i+1}: Eigenanteil geht nur bei Rechnungsfahrten. Bitte Art prüfen.`]);if(num(t.ea)>num(t.preis))ck.push(['e',`Fahrt ${i+1}: Eigenanteil ist größer als der Preis.`])});
   if(!s.emp||!s.car)ck.push(['w','Name oder Wagen-Nr. fehlt.']);
-  return{trips,sum,unbar,ec,ea,barTrips,fehl,echt,umsatz,bar,ausg,kasse,ck,m7,m19,nq};
+  return{trips,sum,unbar,ec,ea,barTrips,fehl,echt,umsatz,bar,ausg,kasse,ck,m7,m19,nq,diff};
 }
 const fmtD=d=>{if(!d)return'';const [y,m,dd]=d.split('-');return dd+'.'+m+'.'+y};
 const wday=d=>d?WD[new Date(d+'T12:00').getDay()]:'';
@@ -165,7 +173,7 @@ const wday=d=>d?WD[new Date(d+'T12:00').getDay()]:'';
 function render(){
   $('tEdit').setAttribute('aria-pressed',tab==='edit');$('tList').setAttribute('aria-pressed',tab==='list');
   $('places').innerHTML=[...new Set([...PLACES0,...S.places])].map(p=>`<option value="${esc(p)}">`).join('');
-  if(tab==='list'){renderList();return}
+  if(tab==='list'){showDiff(null);renderList();return}
   if(!cur()){const s=blank();S.sheets.push(s);S.cur=s.id;save()}
   const s=cur(),t=times(s);
   const f=(id,lab,val,attr='')=>`<div><label for="${id}">${lab}</label><input id="${id}" data-f="${id}" value="${esc(val)}" ${attr}></div>`;
@@ -225,8 +233,11 @@ function tripRow(x,i){
     <label class="q"><input type="checkbox" data-q="${i}" ${x.q?'checked':''}>Q</label>
     <button class="x" data-rm="${i}" aria-label="Fahrt ${i+1} löschen">✕</button></div>`;
 }
+function diffText(c){return c.diff<0?`Es fehlen ${eur(-c.diff)} €`:`${eur(c.diff)} € zu viel`}
+function showDiff(c){const b=$('diffbar');const on=tab==='edit'&&!!c&&c.diff!==0;b.classList.toggle('on',on);document.body.classList.toggle('hasdiff',on);
+  if(on)b.innerHTML=`⚠ Summe passt nicht! ${diffText(c)}<small>Fahrten ${eur(c.sum)} € · Taxameter ${eur(c.umsatz)} € – bitte alle Preise prüfen</small>`}
 function updateCalc(){
-  const s=cur(),c=calc(s),t=times(s);
+  const s=cur(),c=calc(s),t=times(s);showDiff(c);
   if($('net'))$('net').value=t?hc(t.net):'';
   if($('pause'))$('pause').placeholder=t?t.req+' (auto)':'auto';
   $('sum').innerHTML=`<div><span>Gesamtbetrag (Taxameter)</span><b>${eur(c.umsatz)} €</b></div>
@@ -262,8 +273,12 @@ function bind(){
   $('addA').onclick=()=>{s.ausg.push({txt:'',betrag:''});save();render()};
   document.querySelectorAll('[data-a]').forEach(el=>el.addEventListener('input',()=>{s.ausg[+el.dataset.a][el.dataset.k]=el.value;save();updateCalc()}));
   document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{s.ausg.splice(+b.dataset.arm,1);save();render()});
-  $('pdf').onclick=()=>makePdf(s);
-  $('sendK').onclick=()=>makePdf(s,true);
+  const guard=fn=>()=>{const c=calc(s);if(c.diff===0){fn();return}
+    $('mbox').innerHTML=`<h3>Summe passt nicht!</h3><p style="margin:0 0 6px">${diffText(c)}.</p><p style="margin:0 0 16px;color:var(--mut);font-size:14px">Fahrten zusammen: <b>${eur(c.sum)} €</b><br>Taxameter: <b>${eur(c.umsatz)} €</b><br>Bitte alle Preise mit dem Taxameter vergleichen. Fehlt eine Fahrt?</p>
+      <button class="pri" style="width:100%" id="mBack">Zurück und prüfen</button><div style="height:10px"></div><button class="sec" style="width:100%;color:var(--err)" id="mGo">Trotzdem senden</button>`;
+    $('modal').classList.add('on');$('mBack').onclick=()=>$('modal').classList.remove('on');$('mGo').onclick=()=>{$('modal').classList.remove('on');fn()}};
+  $('pdf').onclick=guard(()=>makePdf(s));
+  $('sendK').onclick=guard(()=>makePdf(s,true));
   $('newS').onclick=()=>{const n=blank();n.car=s.car;n.emp=s.emp;n.tA=s.tE||'';S.sheets.push(n);S.cur=n.id;save();render();scrollTo(0,0);toast('Neuer Zettel – Wagen, Name und Tacho übernommen')};
   $('delS').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Wirklich löschen?';return}
     S.sheets=S.sheets.filter(x=>x.id!==s.id);S.cur=null;save();render();toast('Zettel gelöscht')};
@@ -341,6 +356,7 @@ async function makePdf(s,toKenan){
   doc.setDrawColor(17);doc.rect(110,y0,85,42);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text('Bemerkungen',112,y0+4);doc.setFont('helvetica','normal');doc.setFontSize(8.5);
   const notes=[...s.ausg.filter(a=>a.txt||a.betrag).map(a=>`Beleg ${a.txt||''}: ${eur(num(a.betrag))} EUR (Kassenbuch)`),...(s.note?[s.note]:[])].join('\n');
   doc.text(doc.splitTextToSize(L1(notes),80).slice(0,6),112,y0+9);
+  if(c.diff!==0){y+=5;doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(190,30,30);doc.text(L1(`Achtung: Summe der Fahrten (${eur(c.sum)} EUR) passt nicht zum Taxameter (${eur(c.umsatz)} EUR). ${c.diff<0?'Es fehlen':'Zu viel:'} ${eur(Math.abs(c.diff))} EUR.`),15,y);doc.setTextColor(0)}
   const stamp=()=>{const n=new Date();doc.setFont('helvetica','normal');doc.setTextColor(110);doc.setFontSize(7);doc.text(`Digital erstellt am ${p2(n.getDate())}.${p2(n.getMonth()+1)}.${n.getFullYear()} um ${p2(n.getHours())}:${p2(n.getMinutes())} Uhr mit TaxiZeit`,15,287);doc.setTextColor(0)};
   stamp();
   // ---------- Seite 2+: Auswertung ----------
